@@ -1,0 +1,28 @@
+name: tests
+
+on:
+  push:
+    branches: ["main", "claude/**"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: pip install pytest>=9.1
+
+      - name: Run tests
+        # .engine/ is the pinned engine checkout; conftest.py adds it to sys.path.
+        # The test modules (scripts/environment/treefx, scripts/ac/ext_config) are
+        # stdlib-only, so no heavy deps (rasterio, numpy, etc.) are needed here.
+        run: python -m pytest tests/ -v

@@ -67,23 +67,32 @@ Kevin is looking at.
 ```
 k10-colorado/
 ├── CLAUDE.md                 # this file
+├── .engine/                  # pinned engine checkout (see .engine-version); scripts/ lives here
+├── .github/workflows/        # CI: tests.yml runs pytest on every push/PR
 ├── blender/
 │   ├── live_server.py        # run in Blender → opens the operator socket
 │   └── live_client.py        # Claude sends Python to Blender with this
-├── scripts/                  # the deterministic SEED + export pipeline (loop/aerial only, NO network)
-│   ├── gps/ trace/           # real-road mapping: KML parse, Overpass, OSM routing, resample
-│   ├── aerial/               # trace asphalt off a georeferenced aerial → centerline
-│   ├── elevation/            # USGS 3DEP sample + heightfield + smoothing
-│   ├── geometry/             # projection, road ribbon (build_mesh), curbs, profile, dummies
-│   ├── environment/          # ground + dressing seed (build_env)
-│   ├── lighting/             # solar position, CSP/Sol config
-│   ├── ac/                   # kn5 build/export (Blender 4.2 add-on), track folder, verify
-│   └── capture/              # real-world capture (phone elevation/texture) helpers
+├── tests/                    # project-level tests (pytest); conftest.py adds .engine to sys.path
+│   ├── ac/                   # AC ext_config integration tests
+│   └── environment/          # treefx unit tests (stdlib-only, no heavy deps)
 └── tracks/<slug>/
     ├── track.config.json     # source of truth for the track
     ├── source/               # real KML / aerial / capture / textures / notes
     └── data/                 # centerline.geojson + real elevation (derived; safe to rebuild)
 ```
+
+The pipeline `scripts/` package lives in `.engine/scripts/` (the pinned engine). Never import
+from it by path — use `python -m scripts.<pkg>.<mod>` with the engine dir as cwd, or rely on
+`tests/conftest.py` (adds `.engine` to `sys.path`) when running tests.
+
+**Running tests locally:**
+
+```bash
+python3.12 -m pytest tests/ -v
+```
+
+`tests/conftest.py` adds `.engine` to `sys.path` automatically — no `PYTHONPATH` export needed.
+The test modules only use stdlib so no heavy deps (rasterio, numpy, etc.) are required.
 
 ## Conventions (AC, unchanged)
 
@@ -92,7 +101,7 @@ k10-colorado/
 - Surface prefixes: `1ROAD_*` drivable, `1KERB_*` kerbs, unprefixed = visual-only. Dummies: `AC_START_*`,
   `AC_PIT_*`, `AC_TIME_*_L/R`, `AC_HOTLAP_START_0`. Materials via the AC Blender Tools add-on.
 - **Elevation priority:** USGS 3DEP 1 m (US) → OpenTopography → SRTM. Smooth along the racing line.
-- **kn5 export** needs **Blender 4.2** + the vendored AC Tools add-on (`scripts/bootstrap_blender.sh`
+- **kn5 export** needs **Blender 4.2** + the vendored AC Tools add-on (`.engine/scripts/bootstrap_blender.sh`
   pins it). The live-design Blender can be any 4.x; the kn5 pass runs in 4.2.
 
 ## The three kinds of track (config `archetype` — a construction philosophy, not a tag)
@@ -107,7 +116,7 @@ k10-colorado/
 - **`race_circuit`** — a purpose-built facility (IMI, High Plains, PPIR, Second Creek, Aspen).
   Racing kerbs, engineered runoff, pit lane and paddock, floodlights not streetlights.
 
-Presets live in `scripts/config.py ARCHETYPES` and apply UNDER explicit config keys.
+Presets live in `.engine/scripts/config.py ARCHETYPES` and apply UNDER explicit config keys.
 
 ## Per-track status
 
